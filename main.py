@@ -28,21 +28,47 @@ ENTRY = (
     "I rinse your secrets every week and I have never once told the dryer."
 )
 
+MIN_CHARS = 1
+MAX_CHARS = 280
+
+
+def validate_entry(text: str) -> str:
+    """Validate the entry and return the first problem found, or "".
+
+    Checks, in order:
+      1. Length is within 1-280 characters.
+      2. The text is not only whitespace.
+      3. The text survives a UTF-8 encode/decode round-trip unchanged
+         (guards against stray surrogates or non-encodable characters).
+    Returns an empty string when the entry is valid.
+    """
+    if not (MIN_CHARS <= len(text) <= MAX_CHARS):
+        return (
+            f"entry is {len(text)} chars, must be "
+            f"{MIN_CHARS}-{MAX_CHARS}"
+        )
+    if not text.strip():
+        return "entry is only whitespace"
+    try:
+        data = text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        return f"entry is not valid UTF-8: {exc}"
+    if data.decode("utf-8") != text:
+        return "entry changed on UTF-8 round-trip"
+    return ""
+
 
 def main() -> int:
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "entry.txt")
 
-    text = ENTRY
-    if not (1 <= len(text) <= 280):
-        print(f"gate: entry is {len(text)} chars, must be 1-280", file=sys.stderr)
-        return 1
-    if not text.strip():
-        print("gate: entry is only whitespace", file=sys.stderr)
+    problem = validate_entry(ENTRY)
+    if problem:
+        print(f"gate: {problem}", file=sys.stderr)
         return 1
 
-    data = text.encode("utf-8")
+    data = ENTRY.encode("utf-8")
     with open(out_path, "wb") as fh:
         fh.write(data)
 
@@ -53,7 +79,7 @@ def main() -> int:
         print("verify: round-trip mismatch", file=sys.stderr)
         return 1
 
-    print(f"wrote {out_path}: {len(text)} chars / {len(data)} bytes")
+    print(f"wrote {out_path}: {len(ENTRY)} chars / {len(data)} bytes")
     return 0
 
 
